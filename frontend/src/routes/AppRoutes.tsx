@@ -3,6 +3,7 @@ import { Navbar } from '../components/Navbar'
 import { AuthProvider } from '../context/AuthContext'
 import { ToastProvider } from '../context/ToastContext'
 import { LoginPage } from '../pages/LoginPage'
+import { AuditLogsPage } from '../pages/AuditLogsPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { ProfilePage } from '../pages/ProfilePage'
 import { RegisterPage } from '../pages/RegisterPage'
@@ -43,6 +44,7 @@ export function AppRoutes() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+              <Route path="/admin/audit-logs" element={<ProtectedRoute roles={['admin']}><AuditLogsPage /></ProtectedRoute>} />
               <Route path="/stalls/new" element={<ProtectedRoute roles={['owner', 'admin']}><StallFormRoute /></ProtectedRoute>} />
               <Route path="/stalls/:id/edit" element={<ProtectedRoute roles={['owner', 'admin']}><StallFormRoute /></ProtectedRoute>} />
               <Route path="*" element={<NotFoundPage />} />

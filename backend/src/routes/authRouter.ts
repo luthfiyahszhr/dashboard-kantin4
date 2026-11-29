@@ -29,7 +29,16 @@ authRouter.post('/login', validateRequest(loginSchema, 'body'), (req, res) => {
   // #swagger.responses[200] = { description: 'Login berhasil' }
   // #swagger.responses[400] = { description: 'Input tidak valid' }
   // #swagger.responses[401] = { description: 'Kredensial tidak valid' }
-  return authController.login(res, res.locals.validatedBody as LoginInput);
+  return authController.login(req, res, res.locals.validatedBody as LoginInput);
+});
+
+authRouter.post('/logout', authenticate(), (req, res) => {
+  // #swagger.tags = ['Auth']
+  // #swagger.summary = 'Logout dan mencatat audit'
+  // #swagger.security = [{ "BearerAuth": [] }]
+  // #swagger.responses[200] = { description: 'Logout berhasil' }
+  // #swagger.responses[401] = { description: 'Token tidak ada atau tidak valid' }
+  return authController.logout(req, res);
 });
 
 authRouter.get('/me', authenticate(), (req, res) => {

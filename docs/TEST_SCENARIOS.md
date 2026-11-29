@@ -1,6 +1,24 @@
 # Skenario Pengujian Manual
 
-Sebelum mulai, jalankan SQL Server, setup schema, isi `backend/.env`, jalankan `npm run seed` dan `npm run dev` di `backend`, lalu jalankan `npm run dev` di `frontend`. Password akun seed adalah nilai lokal `SEED_PASSWORD`.
+## Status Final Verification — 2026-11-29
+
+Status di bawah mencatat pengujian yang benar-benar dijalankan pada repository ini. Langkah dan hasil yang diharapkan di bagian berikutnya adalah panduan manual, bukan klaim bahwa skenario tersebut telah lulus.
+
+| Pemeriksaan | Status | Bukti / batasan |
+| --- | --- | --- |
+| Route GET daftar dan detail audit terdaftar pada prefix `/api/v1`; request tanpa token | **PASS** | Request aktual ke kedua URL menghasilkan HTTP 401. URL lokal lengkap tercantum di `backend/README.md`. |
+| Autentikasi LOGIN/LOGOUT menghasilkan baris database dengan role, IP, user-agent, result, dan target_id yang benar | **NOT TESTED** | Belum diuji terhadap SQL Server. |
+| Logout tetap berhasil ketika penulisan audit gagal | **PASS — unit/service-level** | AuthService diuji dengan repository audit yang sengaja gagal; tidak menguji SQL Server maupun HTTP logout. |
+| Parsing validasi Zod: default page/pageSize, batas pageSize, targetId/userId, tanggal valid/invalid dan rentang, unknown key, string 51 karakter, serta ID positif/invalid | **PASS — schema-level** | Diuji langsung pada schema Zod; format respons HTTP 400 belum diuji end-to-end. |
+| GET daftar/detail dengan admin, response sukses, join user, filter, pagination dan detail 404 | **NOT TESTED** | Memerlukan user dan SQL Server. |
+| Owner/customer mendapat 403 pada endpoint audit | **NOT TESTED** | Memerlukan user/token valid dari database. |
+| Append-only trigger dan permission di SQL Server | **NOT TESTED** | Skrip belum dijalankan; tidak ada klaim hasil SQL Server. |
+| Frontend audit: filter, pagination, modal detail pada browser | **NOT TESTED** | Build dan lint lulus, tetapi interaksi browser dan screenshot belum diuji. |
+| Audit mutasi menu/order baseline | **FAIL — tidak tersedia untuk diverifikasi di repository ini** | MENU_ITEMS hanya memiliki jalur baca; tidak ditemukan route mutasi menu maupun entity/route order. |
+| Backend TypeScript check, frontend production build, frontend lint | **PASS** | `npm run typecheck`, `npm run build`, dan `npm run lint` selesai dengan exit code 0. |
+| Skenario regression Tugas 4 nomor 1–12 di bawah | **NOT TESTED pada final review ini** | Instruksi lama dipertahankan sebagai prosedur manual, bukan hasil aktual. |
+
+Sebelum mulai pengujian manual, jalankan SQL Server dan frontend/backend sesuai setup lokal. Jangan menaruh credential atau token pada screenshot.
 
 ## 1. Daftar Warung
 
@@ -73,3 +91,23 @@ Sebelum mulai, jalankan SQL Server, setup schema, isi `backend/.env`, jalankan `
 - Langkah: sebagai admin/owner sesuai hak akses, buat atau ubah warung; jalankan query SQL `SELECT id, owner_id, name, category, location FROM dbo.STALLS ORDER BY id DESC`.
 - Hasil: nilai yang ditampilkan frontend cocok dengan baris SQL Server; hapus admin menghilangkan baris tersebut.
 - Bukti: screenshot UI, Network response sukses, serta hasil query database setelah operasi.
+
+## 13. Audit Login dan Logout — NOT TESTED terhadap SQL Server
+
+- Langkah: login dengan akun valid, logout dari navigasi, lalu login kembali sebagai admin.
+- Hasil yang diharapkan (belum diverifikasi di SQL Server): `POST /api/v1/auth/logout` mengembalikan 200; tabel `dbo.AUDIT_LOGS` memiliki baris LOGIN dan LOGOUT dengan `user_id`/`target_id` sesuai user. Metadata berisi role, ip_address, user_agent, dan result, tanpa password, token, atau cookie.
+- Verifikasi database: `SELECT id, user_id, action, target_table, target_id, metadata, created_at FROM dbo.AUDIT_LOGS ORDER BY created_at DESC, id DESC`.
+- Skenario gagal: uji service-level dengan repository audit gagal sudah lulus. Pengujian SQL/HTTP belum dilakukan; bila perlu integrasi, gunakan database uji terisolasi dan jangan mengubah permission database bersama/produksi.
+
+## 14. Endpoint Daftar dan Detail Audit — PARTIAL
+
+- Langkah: sebagai admin, buka `GET /api/v1/audit-logs` dan `GET /api/v1/audit-logs/:id`; coba filter `targetId` dan `userId`, lalu buka halaman `/admin/audit-logs`.
+- PASS yang sudah diuji: kedua endpoint tanpa token menghasilkan HTTP 401 dengan `{ "status": "error", "message": "Token autentikasi diperlukan" }`; schema Zod menolak kasus invalid yang tercantum pada tabel status.
+- NOT TESTED: response sukses, 403, detail 404, filter terhadap data, pagination database, serta format response error HTTP.
+- Bukti UI: screenshot filter target/user, perpindahan pagination, serta modal detail yang memperlihatkan metadata, IP address, dan user agent.
+
+## 15. Proteksi Append-only Audit — NOT TESTED
+
+- Langkah: setelah menjalankan `db/04-audit-log-append-only.sql`, coba UPDATE dan DELETE pada AUDIT_LOGS memakai koneksi SQL.
+- Hasil yang diharapkan: keduanya ditolak; principal aplikasi mendapat DENY UPDATE/DELETE dan GRANT SELECT/INSERT pada tabel ini.
+- Belum dijalankan pada SQL Server. Jangan menguji dengan target baris nyata; gunakan statement dengan predicate yang tidak cocok, misalnya `WHERE id = -1`, dan simpan screenshot error/permission.
