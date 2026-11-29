@@ -11,10 +11,15 @@ export function Navbar() {
   const { notify } = useToast()
   const canManage = user?.role === 'admin' || user?.role === 'owner'
 
-  const signOut = () => {
-    logout()
-    notify('Anda telah logout.')
-    navigate('/', { replace: true })
+  const signOut = async () => {
+    try {
+      await logout()
+      notify('Anda telah logout.')
+    } catch {
+      notify('Sesi lokal dihapus, tetapi permintaan logout ke server gagal.', 'error')
+    } finally {
+      navigate('/', { replace: true })
+    }
   }
 
   return (
@@ -26,6 +31,7 @@ export function Navbar() {
         </Link>
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {canManage && <Link to="/stalls/new" className="rounded-md px-3 py-2 text-sm font-bold text-emerald-900 hover:bg-emerald-50">Tambah Warung</Link>}
+          {user?.role === 'admin' && <Link to="/admin/audit-logs" className="rounded-md px-3 py-2 text-sm font-bold text-emerald-900 hover:bg-emerald-50">Audit Log</Link>}
           {loading ? <span className="px-3 py-2 text-sm text-slate-500">Memeriksa sesi...</span> : user ? (
             <>
               <Link to="/profile" className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-emerald-50">

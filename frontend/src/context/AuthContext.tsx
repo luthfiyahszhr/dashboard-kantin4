@@ -50,11 +50,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = (input: RegisterInput) => authApi.register(input)
 
-  const logout = () => {
-    window.localStorage.removeItem(TOKEN_STORAGE_KEY)
-    setToken(null)
-    setUser(null)
-    setSessionExpired(false)
+  const logout = async () => {
+    try {
+      await authApi.logout()
+    } finally {
+      window.localStorage.removeItem(TOKEN_STORAGE_KEY)
+      setToken(null)
+      setUser(null)
+      setSessionExpired(false)
+    }
   }
 
   return (

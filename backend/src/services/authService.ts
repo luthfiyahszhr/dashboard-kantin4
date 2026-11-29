@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { getJwtSecret } from '../config/authConfig.ts';
 import type { LoginResponseDto, UserResponseDto } from '../dtos/authDto.ts';
 import { AppError } from '../errors/AppError.ts';
+import { AuditLogRepository } from '../repositories/auditLogRepository.ts';
 import { UserRepository } from '../repositories/userRepository.ts';
 
 export interface RegisterInput {
@@ -16,11 +17,21 @@ export interface LoginInput {
   password: string;
 }
 
+export interface AuthRequestMetadata {
+  ipAddress: string;
+  userAgent: string;
+}
+
 export class AuthService {
   private userRepository: UserRepository;
+  private auditLogRepository: AuditLogRepository;
 
-  constructor(userRepository: UserRepository = new UserRepository()) {
+  constructor(
+    userRepository: UserRepository = new UserRepository(),
+    auditLogRepository: AuditLogRepository = new AuditLogRepository(),
+  ) {
     this.userRepository = userRepository;
+    this.auditLogRepository = auditLogRepository;
   }
 
   async register(input: RegisterInput): Promise<UserResponseDto> {
@@ -39,7 +50,7 @@ export class AuthService {
     });
   }
 
-  async login(input: LoginInput): Promise<LoginResponseDto> {
+  async login(input: LoginInput, requestMetadata: AuthRequestMetadata): Promise<LoginResponseDto> {
     const user = await this.userRepository.findByEmail(input.email);
     const passwordMatches = user
       ? await bcrypt.compare(input.password, user.passwordHash)
@@ -60,7 +71,36 @@ export class AuthService {
       getJwtSecret(),
       { algorithm: 'HS256', subject: String(user.id), expiresIn: '1h' },
     );
+    await this.writeAuthAudit('LOGIN', user.id, user.role, requestMetadata);
     return { user: safeUser, token };
+  }
+
+  async logout(user: UserResponseDto, requestMetadata: AuthRequestMetadata): Promise<void> {
+    await this.writeAuthAudit('LOGOUT', user.id, user.role, requestMetadata);
+  }
+
+  private async writeAuthAudit(
+    action: 'LOGIN' | 'LOGOUT',
+    userId: number,
+    role: string,
+    requestMetadata: AuthRequestMetadata,
+  ): Promise<void> {
+    try {
+      await this.auditLogRepository.create({
+        userId,
+        action,
+        targetTable: 'USERS',
+        targetId: userId,
+        metadata: {
+          role,
+          ip_address: requestMetadata.ipAddress,
+          user_agent: requestMetadata.userAgent,
+          result: 'success',
+        },
+      });
+    } catch (error) {
+      console.error(`Gagal menyimpan audit ${action}`, error);
+    }
   }
 
   getCurrentUser(user: UserResponseDto): UserResponseDto {

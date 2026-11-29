@@ -9,7 +9,7 @@ export interface AuthContextValue {
   sessionExpired: boolean
   login: (input: LoginInput) => Promise<void>
   register: (input: RegisterInput) => Promise<User>
-  logout: () => void
+  logout: () => Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

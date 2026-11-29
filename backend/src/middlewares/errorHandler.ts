@@ -21,12 +21,13 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
       field: issue.path.map(String).join('.') || 'request',
       message: issue.message,
     }));
-    res.status(400).json({ message: 'Validasi input gagal', errors });
+    res.status(400).json({ status: 'error', message: 'Validasi input gagal', errors });
     return;
   }
 
   if (error instanceof AppError) {
     res.status(error.statusCode).json({
+      status: 'error',
       message: error.message,
       ...(error.errors ? { errors: error.errors } : {}),
     });
@@ -35,6 +36,7 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
 
   if (isRecord(error) && error.type === 'entity.parse.failed') {
     res.status(400).json({
+      status: 'error',
       message: 'Format JSON tidak valid',
       errors: [{ field: 'body', message: 'Request body harus berupa JSON yang valid' }],
     });
@@ -42,12 +44,13 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
   }
 
   if (isRecord(error) && error.type === 'entity.too.large') {
-    res.status(413).json({ message: 'Ukuran request terlalu besar' });
+    res.status(413).json({ status: 'error', message: 'Ukuran request terlalu besar' });
     return;
   }
 
   console.error(error);
   res.status(500).json({
+    status: 'error',
     message: 'Terjadi kesalahan internal pada server',
   });
 };

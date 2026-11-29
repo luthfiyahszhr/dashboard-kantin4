@@ -34,6 +34,7 @@ Buat database dan login aplikasi, lalu buat tabel:
 ```powershell
 sqlcmd -S localhost -E -C -v DB_PASSWORD='<password-login-aplikasi>' -i db\01-create-database-and-user.sql
 sqlcmd -S localhost -E -C -i db\02-schema.sql
+sqlcmd -S localhost -E -C -i db\04-audit-log-append-only.sql
 ```
 
 ### macOS/Linux: SQL Server di Docker
@@ -54,6 +55,7 @@ sqlcmd -S localhost -U sa -P '<password-sa-lokal>' -C \
   -v DB_PASSWORD='<password-login-aplikasi>' \
   -i db/01-create-database-and-user.sql
 sqlcmd -S localhost -U sa -P '<password-sa-lokal>' -C -i db/02-schema.sql
+sqlcmd -S localhost -U sa -P '<password-sa-lokal>' -C -i db/04-audit-log-append-only.sql
 ```
 
 Image SQL Server Linux umumnya ditujukan untuk x86-64. Pada Apple Silicon, gunakan image/platform yang kompatibel (dengan emulasi bila tersedia), VM, atau server SQL Server remote.
@@ -111,14 +113,17 @@ Seed juga membuat enam warung dengan dua owner dan beberapa kategori untuk mengu
 
 ## Endpoint
 
-Base path API adalah `/api/v1`.
+Base path API adalah `/api/v1`. Dengan konfigurasi lokal default, host API adalah `http://localhost:3000`; ganti host/port sesuai deployment.
 
 | Method | Path | Akses |
 | --- | --- | --- |
 | GET | `/health` | Public; memeriksa koneksi database |
 | POST | `/api/v1/auth/register` | Public; akun baru menjadi customer |
 | POST | `/api/v1/auth/login` | Public |
+| POST | `/api/v1/auth/logout` | Semua role yang login |
 | GET | `/api/v1/auth/me` | Semua role yang login |
+| GET | `http://localhost:3000/api/v1/audit-logs` | Admin |
+| GET | `http://localhost:3000/api/v1/audit-logs/:id` | Admin |
 | GET | `/api/v1/stalls` | Public |
 | GET | `/api/v1/stalls/:id` | Public |
 | GET | `/api/v1/stalls/:id/menus` | Public |
@@ -129,6 +134,10 @@ Base path API adalah `/api/v1`.
 | GET | `/docs` | Public; Swagger UI |
 
 Owner membuat warung dengan `ownerId` dari token dan hanya dapat mengubah warung miliknya. Admin dapat membuat, mengubah, dan menghapus semua warung. Customer hanya dapat membaca daftar/detail/menu dan membuat review saat login. Backend tetap menjadi penjaga utama akses.
+
+Login dan logout menulis audit `LOGIN`/`LOGOUT` secara best-effort dengan `target_id` sama dengan ID user serta metadata `role`, `ip_address`, `user_agent`, dan `result`. Tidak ada password, token, atau cookie yang disimpan. Daftar audit mendukung `page`, `pageSize`, `action`, `targetTable`, `targetId`, `userId`, `from`, dan `to`; seluruh filter digabungkan dengan AND. Endpoint daftar/detail hanya tersedia untuk admin. Jalankan `db/04-audit-log-append-only.sql` setelah schema: skrip ini membuat trigger penolak UPDATE/DELETE dan memberi principal `praktikum_user` hak SELECT/INSERT serta DENY UPDATE/DELETE pada AUDIT_LOGS.
+
+Halaman admin berada di `/admin/audit-logs` dan menyediakan filter target/user, pagination, serta modal detail.
 
 ## Format Respons
 
@@ -156,7 +165,7 @@ Contoh validasi Zod (`400`) dan error field:
 }
 ```
 
-Error umum menggunakan `{ "message": "..." }`; jika ada rincian validasi/field, ditambahkan `errors: [{ "field": "...", "message": "..." }]`. Contoh status lain: `401` token/kredensial tidak valid, `403` role/ownership tidak diizinkan, `404` resource tidak ditemukan, `413` ukuran request terlalu besar, dan `500` kesalahan server.
+Error umum menggunakan `{ "status": "error", "message": "..." }`; jika ada rincian validasi/field, ditambahkan `errors: [{ "field": "...", "message": "..." }]`. Contoh status lain: `401` token/kredensial tidak valid, `403` role/ownership tidak diizinkan, `404` resource tidak ditemukan, `413` ukuran request terlalu besar, dan `500` kesalahan server.
 
 ## Swagger
 

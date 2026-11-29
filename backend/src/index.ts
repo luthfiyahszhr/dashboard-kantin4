@@ -8,6 +8,7 @@ import { assertAuthConfiguration } from './config/authConfig.ts';
 import { getDb } from './db/index.ts';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.ts';
 import { authRouter } from './routes/authRouter.ts';
+import { auditLogRouter } from './routes/auditLogRouter.ts';
 import { stallRouter } from './routes/stallRouter.ts';
 
 const app: Application = express();
@@ -31,6 +32,7 @@ app.get('/health', async (req: Request, res: Response) => {
 });
 
 app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/audit-logs', auditLogRouter);
 app.use('/api/v1/stalls', stallRouter);
 
 app.use(notFoundHandler);
